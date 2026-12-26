@@ -1,4 +1,4 @@
-# globaly-app
+# devops-task-app
 
 Small FastAPI service for the DevOps assessment.
 
@@ -11,7 +11,7 @@ Small FastAPI service for the DevOps assessment.
 
 ## Run with Docker
 
-    docker build -t globaly-app .
-    docker run --rm -p 8000:8000 -e APP_ENV=local globaly-app
+    docker build -t devops-task-app .
+    docker run --rm -p 8000:8000 -e APP_ENV=local devops-task-app
 
 Endpoints: `/`, `/health`, `/metrics/`

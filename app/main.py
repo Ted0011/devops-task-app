@@ -21,7 +21,7 @@ log = logging.getLogger("app")
 REQUESTS = Counter("http_requests_total", "HTTP requests", ["method", "path", "status"])
 LATENCY = Histogram("http_request_duration_seconds", "Request duration", ["path"])
 
-app = FastAPI(title="globaly-app")
+app = FastAPI(title="devops-task-app")
 app.mount("/metrics", make_asgi_app())
 
 
@@ -41,7 +41,7 @@ async def observe(request: Request, call_next):
 
 @app.get("/")
 def index():
-    return {"app": "globaly-app", "environment": APP_ENV}
+    return {"app": "devops-task-app", "environment": APP_ENV}
 
 
 @app.get("/health")
