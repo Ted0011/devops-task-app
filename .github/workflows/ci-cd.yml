@@ -1,0 +1,64 @@
+name: ci-cd
+
+on:
+  push:
+    branches: [develop, staging, main, prod]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref_name }}
+
+jobs:
+  deliver:
+    runs-on: ubuntu-latest
+    environment: ${{ (github.ref_name == 'main' || github.ref_name == 'prod') && 'production' || 'staging' }}
+    env:
+      TARGET_ENV: ${{ (github.ref_name == 'main' || github.ref_name == 'prod') && 'production' || 'staging' }}
+      IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/devops-task-app
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Run tests
+        run: |
+          pip install -r requirements-dev.txt
+          python -m pytest
+
+      - name: Set image tag
+        run: echo "TAG=${GITHUB_SHA::12}" >> "$GITHUB_ENV"
+
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE }}:${{ env.TAG }}
+
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/devops-task-gitops
+          token: ${{ secrets.GITOPS_TOKEN }}
+          path: gitops
+
+      - name: Update image tag in the GitOps repo
+        working-directory: gitops
+        run: |
+          yq -i '.image.tag = strenv(TAG)' "environments/$TARGET_ENV/values.yaml"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add environments
+          git diff --cached --quiet && exit 0
+          git commit -m "Deploy $TAG to $TARGET_ENV"
+          git pull --rebase
+          git push
